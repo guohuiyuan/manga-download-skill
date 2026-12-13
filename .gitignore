@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.exe
+*.cbz
+*.zip
+*.log
+downloads/
+.env
+.pytest_cache/
+.ruff_cache/
