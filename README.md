@@ -44,3 +44,7 @@ python scripts/manga.py --url 'https://mangapill.com/manga/4933/yugami-kun-ni-wa
 ## 验证
 
 运行 `python -m unittest discover -s tests -v` 执行离线测试。用上面的第二条示例做联网测试，检查返回的作品 URL、话号和页数。示例英文版第 1 话测试时为 44 页。下载文件与第三方程序不纳入 Git。
+
+## 许可证
+
+本项目采用 [GNU Affero General Public License v3.0](LICENSE)（`AGPL-3.0-only`）。外部下载工具及漫画素材的权利归各自权利人所有。
