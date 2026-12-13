@@ -1,8 +1,6 @@
 """Find one series or download one explicitly numbered chapter."""
 
 import argparse
-import hashlib
-import io
 import json
 import os
 from pathlib import Path
@@ -12,8 +10,7 @@ import tempfile
 from urllib.parse import urlsplit
 import zipfile
 
-from PIL import Image
-
+from formats import FORMATS, verify
 from setup_cli import EXE
 from sources import DEFAULT_API, candidates, key, log, run_json
 
@@ -30,38 +27,13 @@ def executable():
     return cli
 
 
-def verify(path):
-    """Check the archive and the decoded contents, without extracting filenames."""
-    hashes = []
-    with zipfile.ZipFile(path) as archive:
-        if archive.testzip() is not None:
-            raise ValueError("CBZ 校验失败")
-        for entry in sorted(archive.infolist(), key=lambda e: e.filename):
-            if Path(entry.filename).suffix.lower() not in {
-                ".jpg",
-                ".jpeg",
-                ".png",
-                ".webp",
-                ".avif",
-                ".gif",
-            }:
-                continue
-            data = archive.read(entry)
-            with Image.open(io.BytesIO(data)) as image:
-                image.load()
-            hashes.append(hashlib.sha256(data).digest())
-    if not hashes:
-        raise ValueError("漫画包没有可读图片")
-    return hashes
-
-
-def save(cli, url, number, flags, directory):
+def save(cli, url, number, flags, directory, fmt="cbz"):
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=directory) as temp:
         command = [
             cli,
             "--format",
-            "cbz",
+            "raw" if fmt == "folder" else fmt,
             "--output-dir",
             temp,
             *flags,
@@ -77,26 +49,46 @@ def save(cli, url, number, flags, directory):
         )
         if proc.returncode:
             raise ValueError((proc.stderr or proc.stdout).strip()[-400:] or "下载失败")
-        files = list(Path(temp).glob("*.cbz"))
+        files = [
+            p
+            for p in Path(temp).iterdir()
+            if (
+                p.is_dir()
+                if fmt == "folder"
+                else p.is_file() and p.suffix.lower() == f".{fmt}"
+            )
+        ]
         if len(files) != 1:
-            raise ValueError(f"预期得到一个 CBZ，实际为 {len(files)} 个")
-        archive = files[0]
-        pages = verify(archive)
-        target = directory / archive.name
+            raise ValueError(f"预期得到一个 {fmt.upper()} 文件，实际为 {len(files)} 个")
+        output = files[0]
+        pages = verify(output)
+        target = directory / output.name
         try:
-            os.link(archive, target)
+            if fmt == "folder":
+                if target.exists() or target.is_symlink():
+                    raise FileExistsError(target)
+                output.rename(target)
+            else:
+                os.link(output, target)
             status = "downloaded"
         except FileExistsError:
-            if verify(target) != pages:
+            if (
+                target.is_symlink()
+                or target.is_dir() != output.is_dir()
+                or verify(target) != pages
+            ):
                 raise FileExistsError(
-                    f"同名文件内容不同，已保留原文件，请另选输出目录 {target}"
+                    f"同名文件或目录内容不同，已保留原件，请另选输出目录 {target}"
                 )
             status = "identical"
         return dict(
             status=status,
+            format=fmt,
             path=str(target),
             pages=len(pages),
-            bytes=target.stat().st_size,
+            bytes=sum(p.stat().st_size for p in target.iterdir() if p.is_file())
+            if target.is_dir()
+            else target.stat().st_size,
         )
 
 
@@ -140,7 +132,14 @@ def execute(args):
                 result["chapter"] = args.chapter
             if args.download:
                 result.update(
-                    save(cli, url, args.chapter, flags, args.output.resolve())
+                    save(
+                        cli,
+                        url,
+                        args.chapter,
+                        flags,
+                        args.output.resolve(),
+                        args.format,
+                    )
                 )
             else:
                 result["numbers"] = [c.get("number") for c in book["chapters"]]
@@ -175,6 +174,14 @@ def main():
     p.add_argument("--scanlator")
     p.add_argument("--chapter", type=int, help="筛选单话的整数编号")
     p.add_argument("--download", action="store_true", help="实际下载，默认只查目录")
+    p.add_argument(
+        "-f",
+        "--format",
+        type=str.lower,
+        choices=FORMATS,
+        default="cbz",
+        help="下载格式，默认 cbz",
+    )
     p.add_argument("-o", "--output", type=Path, default=Path.home() / "Downloads")
     args = p.parse_args()
     if not args.url and not (args.title and key(args.title)):
@@ -190,7 +197,7 @@ def main():
         p.error("话号不能小于 0")
     try:
         print(json.dumps(execute(args), ensure_ascii=False))
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         log(str(exc))
         return 1
     return 0

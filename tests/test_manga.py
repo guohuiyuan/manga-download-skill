@@ -67,6 +67,7 @@ class Discovery(unittest.TestCase):
             language=None,
             scanlator=None,
             download=True,
+            format="cbz",
             output=Path(),
         )
         with (

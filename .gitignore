@@ -3,6 +3,9 @@ __pycache__/
 .venv/
 *.exe
 *.cbz
+*.cbr
+*.pdf
+*.epub
 *.zip
 *.log
 downloads/
