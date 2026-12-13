@@ -1,4 +1,8 @@
-# manga-download-skill
+<p align="center">
+  <img src="assets/logo.png" width="144" alt="黑猫捧着漫画书，书脊是一枚红色下载箭头">
+</p>
+
+<h1 align="center">manga-download-skill</h1>
 
 用书名或漫画主页查目录，调用 [Manga Downloader](https://github.com/elboletaire/manga-downloader) 下载指定章节，保存为 CBZ、CBR、PDF、EPUB 或逐页图片文件夹。可作为 Codex 技能或独立命令行工具使用。
 

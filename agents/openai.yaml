@@ -1,4 +1,7 @@
 interface:
   display_name: "漫画搜索与下载"
+  icon_small: "./assets/logo.png"
+  icon_large: "./assets/logo.png"
+  brand_color: "#F5250A"
   short_description: "搜索漫画并下载指定章节，支持 CBZ、CBR、PDF、EPUB 和图片文件夹"
   default_prompt: "用 $manga-download-skill 查找漫画并下载指定章节。"
